@@ -1,0 +1,10 @@
+注音整句選字引擎（Sage 版）
+
+程式：zhuyin-native v1.0.9（https://github.com/ChiangHeHe/zhuyin-ime，Apache-2.0，見 LICENSE-zhuyin-native.txt）。
+Sage 版的修改（~/zhuyin-port/src 的 sage 分支）：Linux 的 mmap、`sage` 指令（127.0.0.1 TCP 後端）、
+不打聲調的音節（尾巴 *，查詞時展開成每個聲調）、退格一次退一個注音、從前面選字。
+
+資料（從官方安裝檔 zhuyin-native-setup.exe v1.0.9 取出，未修改）：
+- data/processed/lexicon.bin：萌典（教育部《重編國語辭典修訂本》，政府資料開放授權）＋ libchewing-data（LGPL-2.1，見 LICENSE-LGPL-2.1.txt、THIRD-PARTY-NOTICES.txt）。
+- data/models/lm.bo.bin：作者用 PTT、fineweb-zhtw、維基百科訓練的語言模型。
+- data/processed/syllables.json：合法音節表。

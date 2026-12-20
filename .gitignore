@@ -1,0 +1,19 @@
+# personal data / runtime state (conversations, memory, recordings, diag, usage)
+/data/
+__pycache__/
+*.pyc
+# build output
+chatgpt-plugin.tar
+chatgpt-plugin.tar.new
+# raw font sources (the subset used is in plugin/chatgpt.koplugin/fonts)
+fonts-src/
+# third-party system prompts kept only as reference, and old backups
+prompts/src/
+prompts/*.bak*
+*.bak
+*.orig
+*~
+# secrets (never in the tree anyway: they live in ~/.config)
+*.key
+*token*
+!**/*.lua

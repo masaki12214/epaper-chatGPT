@@ -1,0 +1,4 @@
+total 22620559
+log_total 7.354503
+keys 135282
+assoc 4551
