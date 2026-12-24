@@ -1,134 +1,70 @@
-# ChatGPT for Kobo Sage
+# ChatGPT for Kobo（epaper-chatGPT）
 
-ChatGPT 在 Kobo Sage 的 KOReader 裡：介面照 ChatGPT App 做，後端是這台 Pi 5 上的中繼，用 `~/.config/things-ai/openai.key` 打 OpenAI。
+在電子紙閱讀器上用 ChatGPT。這是一個 [KOReader](https://github.com/koreader/koreader) 外掛，在 Kobo Sage 上開發，介面照 ChatGPT App 的樣子做。
 
-## 功能
+它分成兩部分：
 
-- **聊天**：GPT-6.2 Sol（預設）、Sol 思考（effort high）、GPT-6 Luna（最便宜）。串流回答，Markdown 完整顯示（表格、程式碼、引用、上下標）。
-- **系統提示詞**：`prompts/chat.md`，2026-12-17 重寫成自己的中文版（使用者嫌原本抄來的官方提示詞講話怪：每段附連結、一直搜尋、粗體滿版、挑語病、結尾派作業）。重點：先答、長度跟著問題、接受注音錯字不糾正、不說教、閒聊／課業／建議不搜尋、連結只放最後。改之前先用真實對話跑新舊對照（20 則，舊版搜尋 10 次／連結 21 個 → 新版 4 次／5 個）。舊版備份 `prompts/chat.md.bak-20261217`；`prompts/src/` 仍保留網路上公開的 ChatGPT 官方提示詞（asgeirtj/system_prompts_leaks）作參考。chat.md 每次請求都重讀，改完不用重啟。
-- **搜尋**：OpenAI 內建的 `web_search`。回答上方顯示「已搜尋…」，下方是來源標籤；點來源會出現 QR，用手機打開。
-- **記憶**：
-  - 聊天中說「記住…」，或模型自己判斷該記的事。
-  - 設定 → 記憶，可以看、改、刪。
-  - 可從 Gemini 匯入（手機頁或在 Kobo 上貼上）。
-  - 個人化：自訂指示、回答風格。
-- **對話**：側欄可切換、搜尋、改名、釘選、刪除，依日期分組。
-- **輸入**：
-  - 內建注音（大千排列，McBopomofo 詞庫，有聯想詞和個人學習）與英文鍵盤。
-  - 接上實體鍵盤（藍牙或 USB）時，螢幕鍵盤自動隱藏。實體鍵盤的操作：
-    - 單按 Shift 或 Tab 切換中／英。
-    - 組字時按 ↓ 叫出 1–9 號候選字，按數字選字，再按 ↓／→ 翻頁，Esc 取消。
-    - Enter 送出，Shift+Enter 換行。
-- **語音（藍牙耳機的麥克風）**：
-  - ChatGPT Live：gpt-live-1.1，有字幕，需要查資料或想事情時交給 Luna／搜尋。
-  - 聽寫：用 gpt-transcribe 轉成文字，填進輸入框。
-  - 朗讀回答：TTS。
-- **課堂錄音 → 重點筆記**：
-  - 用耳機麥克風錄，或在手機頁上傳 DJI Mic 3 的檔案（WAV/MP3/M4A 都可以；大檔會壓縮、切段）。
-  - Pi 轉成逐字稿，再用 Sol 整理成重點、考點、作業；筆記下方可展開原始逐字稿，也能接著追問。
-  - 中繼重啟不會弄丟：整理到一半的筆記會重新整理；錄到一半被打斷的藍牙錄音（`recordings/<id>.<rate>.s16`）會把錄到的部分做成筆記。做完或失敗後，原始錄音和分段 MP3 都會刪掉。
-- **書本模式**：
-  - 整段對話排成課本頁面：明體、首行縮排、頁首書名（預設「國文　第五冊」）、KOReader 樣式的頁尾頁碼。
-  - 可以隱藏自己的問題。
-  - 點頁尾的頁碼列，會打開「筆記」框發問；接實體鍵盤時直接打字，字出現在頁尾。
-  - 雙指輕點或點左上角離開。
-- **用量**：每天、每月的花費，以及每日上限（預設 US$2，到了暫停 Live）。
+- **外掛**：裝在閱讀器的 KOReader 裡，負責畫面、注音輸入、藍牙耳機。
+- **中繼**：一個小 Python 程式，跑在家裡的電腦或樹莓派上，用你自己的 OpenAI API key 幫閱讀器去問 OpenAI。閱讀器上不放 API key。
 
-## 檔案
+## 截圖
 
-| 路徑 | 內容 |
-|---|---|
-| `server.py` | HTTP API（:8690）、音訊 TCP（:8691）、手機管理頁（`web.py`） |
-| `chat.py` | 回答（Responses API 串流、搜尋、記憶工具、標題） |
-| `live.py` | Live／聽寫／錄音的音訊串流 |
-| `classnotes.py` | 錄音 → 逐字稿 → 重點筆記 |
-| `store.py` | 對話、記憶、設定、用量（`data/`） |
-| `oai.py` | OpenAI HTTP |
-| `plugin/chatgpt.koplugin/` | KOReader 外掛：`chatgpt/ui/*`（畫面）、`chatgpt/ime.lua`（注音）、`bin/`（藍牙與語音管線）、`fonts/`（Noto Sans/Serif TC，OFL）、`dict/`（注音詞庫，MIT） |
-| `ime-data/build.py` | 重建注音詞庫（濾掉簡體字） |
-| `deploy/sage-chatgpt.service` | systemd 單元 |
-| `make-plugin.sh` | 打包外掛 → `chatgpt-plugin.tar` |
+> 截圖準備中。之後會放在 `docs/screenshots/`：聊天畫面、注音鍵盤、書本模式、設定頁。
 
-## 執行與部署（Pi 5）
+## 能做什麼
 
-- 服務：`sage-chatgpt.service`（masaki 身分）。
-  - 監聽 0.0.0.0 的 8690（HTTP）和 8691（音訊）。
-  - 只接受 127/8、區網 192.168.100.0/24 和 tailnet 的連線，而且每個請求都要帶 token。
-  - 路由器沒有轉發這兩個埠。
-- Token：`~/.config/sage-chatgpt/token`。安裝腳本會把它複製到 Sage 的 `koreader/settings/chatgpt_token`。
-- 手機管理頁：`http://192.168.1.20:8690/?t=<token>`。`#gem` 開 Gemini 匯入，`#rec` 開錄音上傳；Kobo 上的 QR 已經帶好 token。
-- 改完中繼：`sudo systemctl restart sage-chatgpt`。
+- **聊天**：串流回答，Markdown 完整顯示（表格、程式碼、引用）。可以選不同模型。
+- **搜尋**：需要時上網查，回答下方有來源，點來源會出現 QR code，用手機打開。
+- **記憶**：說「記住…」就會記下來，在設定裡可以看、改、刪。
+- **對話管理**：側欄可以切換、搜尋、改名、釘選、刪除對話。
+- **注音輸入**：內建注音鍵盤（大千排列，有選字、聯想和學習）和英文鍵盤。接上藍牙或 USB 實體鍵盤時，螢幕鍵盤會自動收起。
+- **語音**（需要藍牙耳機麥克風）：即時語音對話、聽寫成文字、朗讀回答。
+- **錄音變筆記**：錄一段課或會議，整理成重點、考點和待辦，下面可以展開原始逐字稿。
+- **書本模式**：把整段對話排成像課本的頁面閱讀。
+- **用量**：看每天、每月花了多少，可以設每日上限。
 
-## 畫圖（1.1.0，2026-12-17）
+## 你需要什麼
 
-- 中繼的 `images.py`：模型的 `image_gen` 工具 → imggen（127.0.0.1:8590，source `sage`，不推播到手機）→ `/api/img?id=&w=` 給灰階 JPEG。外掛送 `images: true` 才開。
-- 費用和每日上限跟 Maskir 共用 imggen 的（每天 US$1／30 張）。
+- 裝好 KOReader 的閱讀器（在 Kobo Sage 上開發和使用）。
+- 一台一直開著的電腦或樹莓派，裝 Python 3 和 `ffmpeg`，跟閱讀器在同一個 Wi-Fi。
+- 你自己的 OpenAI API key（用多少付多少）。
+- 選用：[Tailscale](https://tailscale.com/)，在外面也能連回家裡的中繼。
 
-## 注音輸入法（1.1.0，2026-12-17）
+## 安裝
 
-- 移植 zhuyin-native（github.com/ChiangHeHe/zhuyin-ime v1.0.9，Rust）：語言模型整句選字、按到隔壁鍵／模糊音／聲調打錯自動更正、學選過的詞。
-- 原始碼 `~/zhuyin-port/src`（分支 `sage`）。資料從官方安裝檔解出來，放在 `~/zhuyin-port/data`。
-  - Kobo 版：`cargo build --release --target armv7-unknown-linux-musleabihf`（靜態、rust-lld）。
-  - 放進外掛：`plugin/chatgpt.koplugin/zhuyin/bin/zhuyin-native-{armv7,aarch64}`。
-- Sage 版改了這些：
-  - `sage <port> <學習檔>`：127.0.0.1:8697 的一行一指令後端。
-  - 不打聲調的音節：尾巴 `*`，查詞時展開成每個聲調，學習前換成真的聲調。
-  - 退格一次退一個注音。
-  - 從前面選字。
-  - 選一次就記住（`ZHUYIN_MANUAL_BOOST` 預設 20，Windows 版是 8）。
-- 外掛：`chatgpt/zhuyin.lua` 包住舊的 `chatgpt/ime.lua`。引擎起不來或出錯就退回舊輸入法，聯想也用舊的。
-- 記憶體：模型 51MB 用 mmap，是乾淨的檔案頁；私有記憶體約 12MB。閒置 15 分鐘引擎就自己結束。
-- 準確率：200 句口語測試句（照正確注音打）。
-  - 有打聲調：新的 77%，舊的 42.5%。
-  - 一聲不按空白：新的 74.5%，舊的 30%。
+### 1. 架中繼
 
-## 安裝到 Sage
+1. 把這個 repo 下載到那台電腦。
+2. 把 OpenAI API key 存成一個檔案，例如 `~/.config/things-ai/openai.key`（或用環境變數 `SCG_KEY` 指定別的位置）。
+3. 執行 `python3 server.py`。第一次執行會在 `~/.config/sage-chatgpt/token` 產生一組 token，閱讀器要靠它連線。
+4. 想開機自動跑，可以參考 `deploy/sage-chatgpt.service`（把裡面的 `YOUR_USER` 和路徑改成你的）。
 
-1. Pi 5：`./make-plugin.sh`。第一次安裝前，也要讓 InkVT 的更新包裡有 `chatgpt-install.sh`（`~/kobo-inkvt/make-update.sh`，已做）。
-2. Sage：打開 InkVT，依序執行：
-   1. `sh update.sh`（取得安裝腳本）
-   2. `sh chatgpt-install.sh`
-   3. `exit`
-3. 打開 KOReader → 工具 → ChatGPT。也可以把 `chatgpt_open`／`chatgpt_book` 設成手勢。
+中繼預設只接受本機、家裡區網和 Tailscale 的連線，而且每個請求都要帶 token。不要在路由器上把 8690、8691 埠轉發出去。
 
-## 測試（不碰正式資料、不花錢）
+### 2. 裝外掛
 
-- 假中繼：`SCG_FAKE=1 SCG_DATA=<暫存> SCG_PORT=18690 SCG_AUDIO_PORT=18691 SCG_BIND=127.0.0.1 SCG_TOKEN_FILE=<暫存> python3 server.py`。回答、搜尋、Live、聽寫、逐字稿都是假的。
-- 模擬器在 Pi 5 的 `~/kobo-emu`（Pi 4 那份是 `~/kobo-chatgpt-test`）：
-  - `drive.sh start|shot|tap|hold|swipe|type|key|stop|log`，用 xdotool 真點擊、ffmpeg 截圖。
-  - `CHATGPT_FAKE_MIC` 用錄好的音檔當麥克風。
-- 測模型的小腳本一律用 `SCG_DATA=<暫存>`。
+1. 把 `plugin/chatgpt.koplugin` 整個資料夾，複製到閱讀器上 KOReader 的 `plugins` 資料夾（Kobo 通常是 `.adds/koreader/plugins/`）。
+2. 告訴外掛中繼在哪裡：在 `koreader/settings/` 新增一個叫 `chatgpt_hosts` 的檔案，寫上中繼的區網 IP，例如：
 
-## 驗證狀態（2026-12-14）
+   ```
+   lan 192.168.1.20
+   tailnet 100.x.y.z
+   ```
 
-- **模擬器真點擊驗過**：
-  - 所有畫面。
-  - 注音（螢幕鍵盤、實體鍵盤選字）。
-  - 串流、搜尋與來源。
-  - Live、聽寫、課堂錄音 → 筆記（假麥克風）。
-  - 書本模式、設定各頁、側欄與對話選單。
-- **真 API 驗過**：串流、搜尋、記憶、Live、聽寫、錄音筆記、標題。
-- **還沒在 Sage 實機驗過**：
-  - 藍牙耳機麥克風：bluealsa HFP，`bin/bt.sh` 會用 `-p hfp-ag` 重啟 bluealsa。
-  - DJI Mic 3 藍牙直連。
-  - 藍牙鍵盤在 KOReader 裡的偵測。
-  - 實機的刷新手感。
+   `tailnet` 那行是選填的，有裝 Tailscale 才需要。格式可以參考 `plugin/chatgpt.koplugin/hosts.example.txt`。
+3. 把中繼產生的 token 檔內容，存成閱讀器上的 `koreader/settings/chatgpt_token`。
+4. 重開 KOReader，在選單的「工具」裡打開「ChatGPT」。也可以把「開啟 ChatGPT」設成手勢。
 
-## 坑
+## 隱私
 
-- 不要在 App 視窗上放名叫 `toast` 的欄位或方法：KOReader 會把它當提示泡泡，點擊會穿到底下的檔案管理員。
-- LuaJIT 沒有 `//`；`bit.band` 的遮罩 ≥ 2^31 會變負數。
-- 在 `bb:viewport()` 裡不要畫「x = 0 且寬度剛好等於 viewport 寬」的矩形：BlitBuffer 會當成整排連續記憶體去填，塗出 viewport 外（書本模式曾出現橫跨整頁的灰線）。書本頁的 viewport 因此比內文寬 1 像素。
-- KOReader 會吞掉 Shift/Ctrl，所以按鍵碼 42/54 要改對應成 `ShiftL`/`ShiftR` 才收得到。
-- gpt-6.2-sol 不接受 reasoning effort `none`／`minimal`。gpt-6.1-luna、gpt-6.2-luna 都不存在，最新的 Luna 是 gpt-6-luna。
+- API key 只放在中繼那台電腦，不會進閱讀器，也不在這個 repo 裡。
+- 對話、記憶、錄音和用量都存在中繼的 `data/` 資料夾，這個資料夾不會被 git 追蹤。
+- 錄音做成筆記後，原始錄音就會刪掉。
 
-## Status 12/15 (paused until next week)
+## 授權與致謝
 
-- Relay running; the plugin on the Sage works. The newest `chatgpt-plugin.tar` (12/15 01:56) is **not installed yet**:
-  outside, install it from inside InkVT (`sh chatgpt-install.sh`), since Tailscale only runs while InkVT is open.
-- Device facts from `data/diag/`: bluealsa v3.1.0, HFP codec CVSD only (8 kHz, no mSBC); keyboard = hereu (HID over
-  hidp); earbuds = MOONDROP Pudding.
-- To verify on the device: earbuds stay connected at voice start, keyboard typing when already connected, read-aloud
-  connects the earbuds, dictation speed, Tailscale bring-up outside, DJI Mic 3 Bluetooth recording.
-- Open decision: Live in call mode cannot beat phone quality on this Sage; the alternative is an A2DP half-duplex
-  ("輪流講") mode.
+- 字型：Noto Sans TC／Noto Serif TC（SIL Open Font License，見 `plugin/chatgpt.koplugin/fonts/OFL-LICENSE.txt`）。
+- 注音詞庫：McBopomofo（MIT，見 `plugin/chatgpt.koplugin/dict/McBopomofo-LICENSE.txt`）。
+- 注音引擎：改自 zhuyin-native（見 `plugin/chatgpt.koplugin/zhuyin/` 裡的授權和 NOTICE）。
+
+想看程式結構、測試方法或開發筆記，請看 [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md)。

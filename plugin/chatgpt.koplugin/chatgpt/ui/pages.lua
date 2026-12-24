@@ -35,7 +35,7 @@ local function cap(s)
 end
 
 local function phone_url(tab)
-    return string.format("http://%s:%d/?t=%s#%s", Api.host or "192.168.1.20", Api.port, Api.token(), tab or "mem")
+    return string.format("http://%s:%d/?t=%s#%s", Api.default_host(), Api.port, Api.token(), tab or "mem")
 end
 
 -- ------------------------------------------------------------------ navigation

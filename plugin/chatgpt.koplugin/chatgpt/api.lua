@@ -1,4 +1,4 @@
--- The Pi relay (~/services/sage-chatgpt on Pi 5): finding it (home LAN, else the tailnet, bringing Tailscale up
+-- The relay (server.py on a small home server): finding it (home LAN, else the tailnet, bringing Tailscale up
 -- through InkVT's tailscale.sh when it is there), JSON calls, reply streams that pick up again after a drop,
 -- and a small cache so the chat list and the last chats open instantly and offline.
 local DataStorage = require("datastorage")
@@ -17,8 +17,11 @@ local Api = {
     checked = 0,
 }
 
-local LAN = { "192.168.1.20", "192.168.1.21" }
-local TAILNET = "100.x.y.z"
+-- Where the relay is: not in the code, so that nobody's addresses are published. Read from the first of
+--   CHATGPT_HOSTS (comma-separated, replaces the rest), koreader/settings/chatgpt_hosts, or hosts.txt next to
+--   main.lua (kept out of git; see hosts.example.txt). Lines: "lan 192.168.1.20" (any number) and
+--   "tailnet 100.x.y.z" (one, tried last and brought up through Tailscale when away from home).
+local LAN, TAILNET = {}, nil
 local TS_SH = "/mnt/onboard/.adds/inkvt/ts.sh"
 local NETLOG = "/tmp/chatgpt-net.log"
 
@@ -31,6 +34,23 @@ local function read_file(path)
     local s = f:read("*a")
     f:close()
     return s
+end
+
+local PLUGIN_DIR = debug.getinfo(1, "S").source:gsub("^@", ""):gsub("/chatgpt/api%.lua$", "")
+local hosts_loaded = false
+
+local function load_hosts()
+    if hosts_loaded then return end
+    hosts_loaded = true
+    local text = read_file(SETTINGS .. "/chatgpt_hosts") or read_file(PLUGIN_DIR .. "/hosts.txt") or ""
+    for line in text:gmatch("[^\r\n]+") do
+        local kind, addr = line:match("^%s*(%a+)%s+(%S+)")
+        if kind == "lan" then
+            LAN[#LAN + 1] = addr
+        elseif kind == "tailnet" then
+            TAILNET = addr
+        end
+    end
 end
 
 local function write_file(path, data)
@@ -56,12 +76,13 @@ function Api.hosts()
         for h in env:gmatch("[^,]+") do list[#list + 1] = h end
         return list
     end
+    load_hosts()
     local list = {}
     if Api.host then list[1] = Api.host end
     for _, h in ipairs(LAN) do
         if h ~= Api.host then list[#list + 1] = h end
     end
-    if TAILNET ~= Api.host then list[#list + 1] = TAILNET end
+    if TAILNET and TAILNET ~= Api.host then list[#list + 1] = TAILNET end
     return list
 end
 
@@ -197,7 +218,7 @@ function Api.connect(cb, status)
             if why == "unauthorized" then
                 return done(false, "Pi 不認得這台 Kobo（金鑰不對），請重新執行 chatgpt-install.sh")
             end
-            if lfs.attributes(TS_SH, "mode") == "file" then
+            if TAILNET and lfs.attributes(TS_SH, "mode") == "file" then
                 netlog("LAN and tailnet not answering, bringing Tailscale up")
                 return bring_tailnet(status, function(h2, msg)
                     if h2 then
@@ -206,6 +227,9 @@ function Api.connect(cb, status)
                     end
                     done(false, msg)
                 end)
+            end
+            if #Api.hosts() == 0 then
+                return done(false, "還沒設定中繼的位址：在 koreader/settings/chatgpt_hosts 寫上 lan <IP>（見 README）。")
             end
             done(false, "連不到 Pi。家裡的 Wi-Fi 有開嗎？在外面需要 Tailscale（InkVT 裡 sh ts-install.sh）。")
         end)
@@ -402,4 +426,10 @@ end
 
 Api.CACHE = CACHE
 Api.SETTINGS = SETTINGS
+-- The first configured address, for links shown before a connection is made.
+function Api.default_host()
+    if Api.host then return Api.host end
+    return Api.hosts()[1] or "relay"
+end
+
 return Api

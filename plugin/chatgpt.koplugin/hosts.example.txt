@@ -1,0 +1,6 @@
+# 複製成 hosts.txt（或放到 koreader/settings/chatgpt_hosts），改成你的中繼位址。
+# Copy to hosts.txt (or koreader/settings/chatgpt_hosts) and put your relay's addresses here.
+# lan：家裡區網的位址，可以寫好幾行，會先試。 lan: home network addresses, tried first.
+lan 192.168.1.20
+# tailnet：在外面時用的 Tailscale 位址（選填，一行）。 tailnet: Tailscale address for when you're away (optional).
+# tailnet 100.x.y.z

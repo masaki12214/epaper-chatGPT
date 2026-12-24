@@ -1,15 +1,16 @@
 [Unit]
-Description=ChatGPT for Kobo Sage: relay to OpenAI (chat, Live, dictation, class notes) - Pi5
+Description=ChatGPT for Kobo Sage: relay to OpenAI (chat, Live, dictation, class notes)
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-User=masaki
-Group=masaki
+User=YOUR_USER
+Group=YOUR_USER
+# Replace YOUR_USER with the account that runs the relay, and the paths with where you put it.
 # HTTP :8690 and raw audio :8691 on every interface; the relay itself only answers 127/8, the home LAN
-# (192.168.100.0/24) and the tailnet, and every request needs the token in ~/.config/sage-chatgpt/token.
-ExecStart=/usr/bin/python3 -u /home/runner/services/sage-chatgpt/server.py
+# (see ALLOWED in server.py) and the tailnet, and every request needs the token in ~/.config/sage-chatgpt/token.
+ExecStart=/usr/bin/python3 -u /home/YOUR_USER/services/sage-chatgpt/server.py
 Restart=always
 RestartSec=5
 Nice=5
@@ -17,7 +18,7 @@ NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=/home/runner/services/sage-chatgpt/data /home/runner/.config/sage-chatgpt
+ReadWritePaths=/home/YOUR_USER/services/sage-chatgpt/data /home/YOUR_USER/.config/sage-chatgpt
 MemoryMax=600M
 
 [Install]

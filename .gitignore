@@ -13,7 +13,9 @@ prompts/*.bak*
 *.bak
 *.orig
 *~
-# secrets (never in the tree anyway: they live in ~/.config)
+# where your relay is (see plugin/chatgpt.koplugin/hosts.example.txt)
+plugin/chatgpt.koplugin/hosts.txt
+# secrets (never in the tree anyway: they live in the config folder)
 *.key
 *token*
 !**/*.lua
